@@ -40,6 +40,8 @@ SHELF_HOLES_X = (-25.0, 25.0)
 END_WALL = "right"   # "right", "left" or None: closes one end, wrapping the chair's back corner
 END_DEPTH = 50.8     # how far the end wall reaches across the chair's back (2 inches)
 END_T = 5.0          # end wall thickness
+BACK_ANGLE = 68.0    # chair back face angle from horizontal (90 = vertical)
+BACK_LEANS_OUT = True  # True: back tilts outward going up (bottom tucked under). False: tilts inward.
 
 # Profile coordinates: u = inward from the chair's side face (Y), v = up from the chair's bottom (Z).
 def rounded_end_poly(u0, u1, v0, v1, round_top, round_bottom, r):
@@ -63,7 +65,16 @@ def extrude_profile(pts, x0, x1):
     return m.rotate([90, 0, 90]).translate([x0, 0, 0])  # polygon X->Y(u), Y->Z(v), extrusion->X
 
 hw = WIDTH / 2
-wall = extrude_profile(rounded_end_poly(-WALL_T, 0, -DROP, SIDE_H, True, True, TIP_R), -hw, hw)
+sgn = -1 if END_WALL == "left" else 1
+lean = sgn * (1 if BACK_LEANS_OUT else -1) / np.tan(np.radians(BACK_ANGLE))
+
+def shear(m):
+    """Tilt to follow the chair's back: x' = x + lean * z (z = 0, the chair's bottom, stays put)."""
+    return m.transform(np.array([[1, 0, lean, 0], [0, 1, 0, 0], [0, 0, 1, 0]], float))
+
+# side leg above the chair's bottom, bumper below it
+wall_low = extrude_profile(rounded_end_poly(-WALL_T, 0, -DROP, 0, False, True, TIP_R), -hw, hw)
+wall_up = extrude_profile(rounded_end_poly(-WALL_T, 0, -0.01, SIDE_H, True, False, TIP_R), -hw, hw)
 shelf = extrude_profile(rounded_end_poly(-1, SHELF_L, -SHELF_T, 0, False, False, 0), -hw, hw)
 # round the shelf's inner corners in plan view
 shelf = shelf ^ CrossSection.square([WIDTH - 8, SHELF_L + 10], center=True).offset(4).extrude(100) \
@@ -72,12 +83,17 @@ gussets = []
 for gx in GUSSET_X:
     tri = [(-0.5, -SHELF_T + 0.5), (-0.5, -SHELF_T - GUSSET_SIZE), (GUSSET_SIZE, -SHELF_T + 0.5)]
     gussets.append(extrude_profile(tri, gx - GUSSET_T / 2, gx + GUSSET_T / 2))
-pieces = [wall, shelf] + gussets
+pieces = [wall_low, wall_up, shelf] + gussets
 if END_WALL:
-    # end cap: covers the chair's back face from SIDE_H down to DROP below the bottom
-    end_prof = rounded_end_poly(-WALL_T, END_DEPTH, -DROP, SIDE_H, True, True, TIP_R)
     x0 = hw - END_T if END_WALL == "right" else -hw
-    pieces.append(extrude_profile(end_prof, x0, x0 + END_T))
+    # end cap below the chair: a straight-down bumper facing the back
+    pieces.append(extrude_profile(rounded_end_poly(-WALL_T, END_DEPTH, -DROP, 0, False, True, TIP_R), x0, x0 + END_T))
+    # end cap above: tilted to lie flat on the sloped back face
+    end_up = extrude_profile(rounded_end_poly(-WALL_T, END_DEPTH, -0.01, SIDE_H, True, False, TIP_R), x0, x0 + END_T)
+    pieces.append(shear(end_up))
+    # stretch the side leg's end out to meet the tilted end cap
+    leg_end = wall_up ^ Manifold.cube([END_T, 100, 100]).translate([x0, -50, -1])
+    pieces.append(Manifold.batch_hull([leg_end, shear(leg_end)]))
 part = Manifold.batch_boolean(pieces, manifold3d.OpType.Add)
 
 def csk_hole(axis_pt, direction):
