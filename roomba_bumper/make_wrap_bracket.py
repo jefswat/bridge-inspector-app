@@ -15,6 +15,7 @@ The STL is exported in print orientation: the long flat outer face on the bed,
 no supports needed. Units: mm.
 """
 import os
+import sys
 import numpy as np
 import manifold3d
 from manifold3d import Manifold, CrossSection, set_circular_segments
@@ -37,7 +38,7 @@ HOLE_D = 4.6       # #8 / M4 wood screw
 CSK_D = 9.5
 SIDE_HOLES_X = (-30.0, 30.0)
 SHELF_HOLES_X = (-25.0, 25.0)
-END_WALL = "right"   # "right", "left" or None: closes one end, wrapping the chair's back corner
+END_WALL = sys.argv[1] if len(sys.argv) > 1 else "right"  # "right" or "left": which end is closed (run with "left" for the opposite chair edge)
 END_DEPTH = 50.8     # how far the end wall reaches across the chair's back (2 inches)
 END_T = 5.0          # end wall thickness
 BACK_ANGLE = 68.0    # chair back face angle from horizontal (90 = vertical)
@@ -73,8 +74,7 @@ def shear(m):
     return m.transform(np.array([[1, 0, lean, 0], [0, 1, 0, 0], [0, 0, 1, 0]], float))
 
 # side leg above the chair's bottom, bumper below it
-wall_low = extrude_profile(rounded_end_poly(-WALL_T, 0, -DROP, 0, False, True, TIP_R), -hw, hw)
-wall_up = extrude_profile(rounded_end_poly(-WALL_T, 0, -0.01, SIDE_H, True, False, TIP_R), -hw, hw)
+wall = extrude_profile(rounded_end_poly(-WALL_T, 0, -DROP, SIDE_H, True, True, TIP_R), -hw, hw)
 shelf = extrude_profile(rounded_end_poly(-1, SHELF_L, -SHELF_T, 0, False, False, 0), -hw, hw)
 # round the shelf's inner corners in plan view
 shelf = shelf ^ CrossSection.square([WIDTH - 8, SHELF_L + 10], center=True).offset(4).extrude(100) \
@@ -83,16 +83,16 @@ gussets = []
 for gx in GUSSET_X:
     tri = [(-0.5, -SHELF_T + 0.5), (-0.5, -SHELF_T - GUSSET_SIZE), (GUSSET_SIZE, -SHELF_T + 0.5)]
     gussets.append(extrude_profile(tri, gx - GUSSET_T / 2, gx + GUSSET_T / 2))
-pieces = [wall_low, wall_up, shelf] + gussets
+pieces = [wall, shelf] + gussets
 if END_WALL:
     x0 = hw - END_T if END_WALL == "right" else -hw
     # end cap below the chair: a straight-down bumper facing the back
-    pieces.append(extrude_profile(rounded_end_poly(-WALL_T, END_DEPTH, -DROP, 0, False, True, TIP_R), x0, x0 + END_T))
+    pieces.append(extrude_profile(rounded_end_poly(-WALL_T, END_DEPTH, -DROP, 1.0, False, True, TIP_R), x0, x0 + END_T))
     # end cap above: tilted to lie flat on the sloped back face
-    end_up = extrude_profile(rounded_end_poly(-WALL_T, END_DEPTH, -0.01, SIDE_H, True, False, TIP_R), x0, x0 + END_T)
+    end_up = extrude_profile(rounded_end_poly(-WALL_T, END_DEPTH, 0.0, SIDE_H, True, False, TIP_R), x0, x0 + END_T)
     pieces.append(shear(end_up))
     # stretch the side leg's end out to meet the tilted end cap
-    leg_end = wall_up ^ Manifold.cube([END_T, 100, 100]).translate([x0, -50, -1])
+    leg_end = wall ^ Manifold.cube([END_T, 100, 100]).translate([x0, -50, 0])
     pieces.append(Manifold.batch_hull([leg_end, shear(leg_end)]))
 part = Manifold.batch_boolean(pieces, manifold3d.OpType.Add)
 
@@ -135,5 +135,5 @@ def write_stl(m, path):
 printed = part.rotate([90, 0, 0])
 bb = printed.bounding_box()
 printed = printed.translate([-(bb[0] + bb[3]) / 2, -(bb[1] + bb[4]) / 2, -bb[2]])
-write_stl(printed, os.path.join(OUT, "roomba_wrap_bracket.stl"))
+write_stl(printed, os.path.join(OUT, f"roomba_wrap_bracket_{END_WALL}.stl"))
 print("print bbox", [round(x, 1) for x in printed.bounding_box()], "vol", round(part.volume()))
