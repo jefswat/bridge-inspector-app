@@ -37,6 +37,9 @@ HOLE_D = 4.6       # #8 / M4 wood screw
 CSK_D = 9.5
 SIDE_HOLES_X = (-30.0, 30.0)
 SHELF_HOLES_X = (-25.0, 25.0)
+END_WALL = "right"   # "right", "left" or None: closes one end, wrapping the chair's back corner
+END_DEPTH = 50.8     # how far the end wall reaches across the chair's back (2 inches)
+END_T = 5.0          # end wall thickness
 
 # Profile coordinates: u = inward from the chair's side face (Y), v = up from the chair's bottom (Z).
 def rounded_end_poly(u0, u1, v0, v1, round_top, round_bottom, r):
@@ -69,7 +72,13 @@ gussets = []
 for gx in GUSSET_X:
     tri = [(-0.5, -SHELF_T + 0.5), (-0.5, -SHELF_T - GUSSET_SIZE), (GUSSET_SIZE, -SHELF_T + 0.5)]
     gussets.append(extrude_profile(tri, gx - GUSSET_T / 2, gx + GUSSET_T / 2))
-part = Manifold.batch_boolean([wall, shelf] + gussets, manifold3d.OpType.Add)
+pieces = [wall, shelf] + gussets
+if END_WALL:
+    # end cap: covers the chair's back face from SIDE_H down to DROP below the bottom
+    end_prof = rounded_end_poly(-WALL_T, END_DEPTH, -DROP, SIDE_H, True, True, TIP_R)
+    x0 = hw - END_T if END_WALL == "right" else -hw
+    pieces.append(extrude_profile(end_prof, x0, x0 + END_T))
+part = Manifold.batch_boolean(pieces, manifold3d.OpType.Add)
 
 def csk_hole(axis_pt, direction):
     """Countersunk hole; head on the side `direction` points toward (away from the chair)."""
