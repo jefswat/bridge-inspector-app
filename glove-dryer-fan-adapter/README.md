@@ -1,4 +1,18 @@
-# 120 mm fan → 1" PVC adapter (glove dryer)
+# Glove dryer: printed 1" PVC parts
+
+Three parts that sit flat on the ground. All 1" pipe runs have their centerline at 20 mm.
+
+```
+fan ─▶ [fan adapter] ═pipe═ [splitter] ═pipe═ [splitter] … ═pipe═ [street cap]
+                               ║ ║                ║ ║
+                         up-stacks (gloves)   up-stacks
+```
+
+The parts share the PVC dimensions in `pvc_common.scad` (the fan adapter has its own copy of them at the top of its file). If you change socket clearance or hub size, change both.
+
+---
+
+## 120 mm fan → 1" PVC adapter
 
 3D-printable eccentric (flat-bottomed) reducer. The fan drops into a pocket whose walls wrap around its corners. The outlet is a socket for 1" Sch 40 PVC pipe.
 
@@ -25,3 +39,19 @@
 - `fitting_hub_od`: measure your fittings' hub OD. Pipe height = max(hub OD / 2, socket outer radius).
 - `socket_clear`: 0.4 is a snug slip fit. Raise it to 0.6–0.8 if your printer prints holes small.
 - `print_orientation = false` shows the part as it is used, standing on the ground.
+
+---
+
+## Splitter with up-stacks (`pvc_splitter_upstack.scad`)
+
+- The main 1" run passes straight through: there's a socket on each end and a pipe stop at each.
+- Air also leaves through two side arms, one left and one right. Each arm runs horizontally, turns 90° up (25 mm bend radius) and ends in a vertical 1" socket for an up-stack pipe.
+- **4" clear between the up-stack pipes**, measured pipe surface to pipe surface. That puts the stack centers 135 mm apart. Change `stack_clear` to adjust it.
+- Each vertical socket runs from 45 to 75 mm above the ground. The footprint is 175 × 104 mm.
+- Print it as modelled, flat bottom on the bed, with no supports. Horizontal bores and sockets have a slight teardrop peak on top so they print cleanly. The pipe still seats on the round lower part.
+
+## Street cap (`pvc_street_cap.scad`)
+
+- This is a street (spigot) cap: it **plugs into** a 1" socket to close the end of the run. That socket can be the splitter's outlet, a PVC fitting hub, or a coupling.
+- The spigot is 33.3 mm OD and 22 mm long, hollow, with a closed 4 mm head. The head is 40 mm across, no bigger than the run, so the cap doesn't lift the pipe off the ground. Notches around the head give you a grip.
+- Print it head-down. Tune `spigot_od` if the fit is too tight or loose. Glue it in, or leave it as a friction fit so you can remove it.
